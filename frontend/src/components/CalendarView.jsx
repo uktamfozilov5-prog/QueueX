@@ -1,0 +1,442 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  createDayOff,
+  createHoliday,
+  deleteDayOff,
+  deleteHoliday,
+  fetchCalendar,
+} from '../api/scheduleApi';
+
+const WEEKDAY_HEADERS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+function getCurrentMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getTodayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function shiftMonth(monthStr, delta) {
+  const [y, m] = monthStr.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthTitle(monthStr) {
+  const [y, m] = monthStr.split('-').map(Number);
+  const dateObj = new Date(Date.UTC(y, m - 1, 1));
+  return new Intl.DateTimeFormat('ru-RU', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(dateObj);
+}
+
+function formatFullDate(isoDate) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dateObj = new Date(Date.UTC(y, m - 1, d));
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    weekday: 'long',
+    timeZone: 'UTC',
+  }).format(dateObj);
+}
+
+export default function CalendarView({ isAdmin, onNotify }) {
+  const todayIso = useMemo(() => getTodayIso(), []);
+  const [month, setMonth] = useState(() => getCurrentMonth());
+  const [calendarData, setCalendarData] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(() => getTodayIso());
+  const [loading, setLoading] = useState(true);
+  const [holidayTitle, setHolidayTitle] = useState('');
+  const [holidayType, setHolidayType] = useState('holiday');
+  const [busyKey, setBusyKey] = useState(null);
+
+  const loadCalendar = useCallback(
+    async (targetMonth) => {
+      setLoading(true);
+      try {
+        const data = await fetchCalendar(targetMonth);
+        setCalendarData(data);
+        setSelectedDate((prev) =>
+          prev && prev.startsWith(targetMonth)
+            ? prev
+            : `${targetMonth}-01`
+        );
+      } catch (error) {
+        if (error.status !== 401) {
+          onNotify({ type: 'error', text: error.message });
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onNotify]
+  );
+
+  useEffect(() => {
+    loadCalendar(month);
+  }, [month, loadCalendar]);
+
+  const leadingPadding = useMemo(() => {
+    if (!calendarData?.days?.length) return 0;
+    return calendarData.days[0].weekday;
+  }, [calendarData]);
+
+  const selectedDay = useMemo(() => {
+    if (!calendarData?.days) return null;
+    return (
+      calendarData.days.find((d) => d.date === selectedDate) ||
+      calendarData.days[0] ||
+      null
+    );
+  }, [calendarData, selectedDate]);
+
+  async function handleAddHoliday(event) {
+    event.preventDefault();
+    if (!isAdmin || !selectedDay) return;
+
+    if (!holidayTitle.trim()) {
+      onNotify({ type: 'error', text: 'Введите название праздника или дня отдыха' });
+      return;
+    }
+
+    setBusyKey('add-holiday');
+    try {
+      await createHoliday({
+        date: selectedDay.date,
+        title: holidayTitle.trim(),
+        type: holidayType,
+      });
+      setHolidayTitle('');
+      onNotify({ type: 'success', text: `Добавлено событие на ${selectedDay.date}` });
+      await loadCalendar(month);
+    } catch (error) {
+      onNotify({ type: 'error', text: error.message });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleDeleteHoliday(id) {
+    if (!isAdmin) return;
+    setBusyKey(`del-holiday-${id}`);
+    try {
+      await deleteHoliday(id);
+      onNotify({ type: 'success', text: 'Праздничный день удалён' });
+      await loadCalendar(month);
+    } catch (error) {
+      onNotify({ type: 'error', text: error.message });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleTogglePersonalDayOff(staffId, date, existingDayOffId) {
+    if (!isAdmin) return;
+    setBusyKey(`toggle-dayoff-${staffId}`);
+    try {
+      if (existingDayOffId) {
+        await deleteDayOff(existingDayOffId);
+        onNotify({ type: 'success', text: `Отгул ${date} отменён` });
+      } else {
+        await createDayOff(staffId, date);
+        onNotify({ type: 'success', text: `Назначен отгул на ${date}` });
+      }
+      await loadCalendar(month);
+    } catch (error) {
+      onNotify({ type: 'error', text: error.message });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  return (
+    <div className="calendar-layout app-enter">
+      <section className="panel calendar-panel">
+        <div className="calendar-toolbar">
+          <div>
+            <h2 className="calendar-month-title">{formatMonthTitle(month)}</h2>
+            <p className="panel-subtitle">
+              График 12 специалистов с разными сменами · Воскресенье — общий выходной
+            </p>
+          </div>
+
+          <div className="calendar-nav">
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setMonth((prev) => shiftMonth(prev, -1))}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                const current = getCurrentMonth();
+                setMonth(current);
+                setSelectedDate(todayIso);
+              }}
+            >
+              Сегодня
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setMonth((prev) => shiftMonth(prev, 1))}
+            >
+              →
+            </button>
+          </div>
+        </div>
+
+        <div className="legend-row">
+          <span className="legend-item">
+            <span className="legend-dot is-working" />
+            Рабочий день
+          </span>
+          <span className="legend-item">
+            <span className="legend-dot is-holiday" />
+            Праздник (Узбекистан)
+          </span>
+          <span className="legend-item">
+            <span className="legend-dot is-rest" />
+            День отдыха / Отгул
+          </span>
+          <span className="legend-item">
+            <span className="legend-dot is-sunday" />
+            Воскресенье (Closed)
+          </span>
+        </div>
+
+        <div className="calendar-weekdays">
+          {WEEKDAY_HEADERS.map((label, idx) => (
+            <div
+              key={label}
+              className={`calendar-weekday-head ${idx === 6 ? 'is-sunday' : ''}`}
+            >
+              {label}
+            </div>
+          ))}
+        </div>
+
+        {loading && !calendarData ? (
+          <div className="empty-state">Загрузка календаря...</div>
+        ) : (
+          <div className="calendar-grid">
+            {Array.from({ length: leadingPadding }).map((_, idx) => (
+              <div key={`pad-${idx}`} className="calendar-cell is-empty" />
+            ))}
+
+            {(calendarData?.days || []).map((day) => {
+              const isSelected = selectedDay?.date === day.date;
+              const isToday = day.date === todayIso;
+              const hasDayOff = day.shifts.some((s) => s.is_day_off);
+              const primaryShift = day.shifts[0];
+
+              let statusClass = 'is-working';
+              if (day.is_sunday) {
+                statusClass = 'is-sunday';
+              } else if (day.holiday?.type === 'holiday') {
+                statusClass = 'is-holiday';
+              } else if (day.holiday?.type === 'rest') {
+                statusClass = 'is-rest';
+              } else if (hasDayOff) {
+                statusClass = 'is-dayoff';
+              }
+
+              return (
+                <button
+                  key={day.date}
+                  type="button"
+                  onClick={() => setSelectedDate(day.date)}
+                  className={`calendar-cell ${statusClass} ${isSelected ? 'is-selected' : ''} ${isToday ? 'is-today' : ''}`}
+                >
+                  <div className="cell-top">
+                    <span className="cell-number">{day.day}</span>
+                    {isToday && <span className="today-tag">Сегодня</span>}
+                  </div>
+
+                  {day.is_sunday ? (
+                    <div className="cell-pill is-sunday">Closed</div>
+                  ) : day.holiday ? (
+                    <div className={`cell-pill ${day.holiday.type === 'holiday' ? 'is-holiday' : 'is-rest'}`}>
+                      {day.holiday.title}
+                    </div>
+                  ) : primaryShift ? (
+                    <div className="cell-shift">
+                      <span className="cell-staff-name">
+                        {primaryShift.staff_name}
+                      </span>
+                      <span className="cell-shift-hours">
+                        {primaryShift.is_day_off
+                          ? 'Отгул'
+                          : `${primaryShift.start_time}–${primaryShift.end_time}`}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="cell-pill is-muted">Нет смен</div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <aside className="panel day-inspector">
+        {selectedDay ? (
+          <>
+            <div className="inspector-header">
+              <div className="inspector-eyebrow">{selectedDay.date}</div>
+              <h2>{formatFullDate(selectedDay.date)}</h2>
+            </div>
+
+            {selectedDay.is_sunday ? (
+              <div className="inspector-status is-sunday">
+                <strong>Воскресенье — общий выходной (Closed)</strong>
+                <p>Платформа QueueX закрыта по воскресеньям. Ни один специалист не принимает клиентов.</p>
+              </div>
+            ) : selectedDay.holiday ? (
+              <div className={`inspector-status ${selectedDay.holiday.type === 'holiday' ? 'is-holiday' : 'is-rest'}`}>
+                <strong>
+                  {selectedDay.holiday.type === 'holiday' ? 'Праздничный день' : 'День отдыха'}: {selectedDay.holiday.title}
+                </strong>
+                <p>В этот день салон не работает по общему календарю.</p>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="btn-danger-ghost"
+                    onClick={() => handleDeleteHoliday(selectedDay.holiday.id)}
+                    disabled={busyKey === `del-holiday-${selectedDay.holiday.id}`}
+                  >
+                    Удалить отметку праздника
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="inspector-shifts">
+                <h3 className="section-label">Специалист дня</h3>
+                {selectedDay.shifts.length === 0 ? (
+                  <div className="empty-state">На этот день смены не назначены</div>
+                ) : (
+                  selectedDay.shifts.map((shift) => {
+                    const existingDayOff = selectedDay.days_off.find(
+                      (d) => d.staff_id === shift.staff_id
+                    );
+                    return (
+                      <div key={shift.id} className="inspector-shift-card">
+                        <div className="inspector-staff-row">
+                          <img className="staff-avatar" src={shift.staff_avatar_url || `/avatars/staff-${shift.staff_id}.svg`} alt={shift.staff_name} />
+                          <div>
+                            <div className="staff-name">{shift.staff_name}</div>
+                            <div className="staff-role">{shift.staff_role}</div>
+                            {shift.staff_phone && <div className="staff-phone-row"><a href={`tel:${shift.staff_phone.replace(/[\s()-]/g, '')}`}>{shift.staff_phone}</a><button type="button" className="copy-phone" onClick={() => { navigator.clipboard?.writeText(shift.staff_phone); onNotify({ type: 'success', text: 'Номер скопирован' }); }} aria-label="Скопировать номер">⧉</button></div>}
+                          </div>
+                        </div>
+
+                        <div className="inspector-time-row">
+                          <span className={`shift-time-badge ${shift.is_day_off ? 'is-off' : ''}`}>
+                            {shift.is_day_off
+                              ? 'Персональный отгул (не работает)'
+                              : `Смена: ${shift.start_time} – ${shift.end_time}`}
+                          </span>
+                        </div>
+
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            className={existingDayOff ? 'btn-secondary' : 'btn-danger-ghost'}
+                            onClick={() =>
+                              handleTogglePersonalDayOff(
+                                shift.staff_id,
+                                selectedDay.date,
+                                existingDayOff?.id
+                              )
+                            }
+                            disabled={busyKey === `toggle-dayoff-${shift.staff_id}`}
+                          >
+                            {existingDayOff ? 'Отменить отгул' : 'Назначить отгул на эту дату'}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {isAdmin && !selectedDay.is_sunday && !selectedDay.holiday && (
+              <form className="holiday-create-form" onSubmit={handleAddHoliday}>
+                <h3 className="section-label">Отметить дату как выходной</h3>
+                <input
+                  type="text"
+                  placeholder="Название (напр. День отдыха)"
+                  value={holidayTitle}
+                  onChange={(event) => setHolidayTitle(event.target.value)}
+                  maxLength={100}
+                />
+                <div className="holiday-type-row">
+                  <button
+                    type="button"
+                    className={`role-pill ${holidayType === 'holiday' ? 'is-active' : ''}`}
+                    onClick={() => setHolidayType('holiday')}
+                  >
+                    Праздник
+                  </button>
+                  <button
+                    type="button"
+                    className={`role-pill ${holidayType === 'rest' ? 'is-active' : ''}`}
+                    onClick={() => setHolidayType('rest')}
+                  >
+                    День отдыха
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  className="btn-netflix full-width"
+                  disabled={busyKey === 'add-holiday'}
+                >
+                  {busyKey === 'add-holiday' ? 'Сохранение...' : 'Сохранить выходной день'}
+                </button>
+              </form>
+            )}
+
+            <div className="month-holidays-box">
+              <h3 className="section-label">Праздники и дни отдыха месяца</h3>
+              {(calendarData?.holidays || []).length === 0 ? (
+                <div className="empty-state">В этом месяце праздников нет</div>
+              ) : (
+                <ul className="days-off-list">
+                  {calendarData.holidays.map((item) => (
+                    <li
+                      key={item.id}
+                      className="day-off-item is-clickable"
+                      onClick={() => setSelectedDate(item.date)}
+                    >
+                      <div>
+                        <div className="day-off-date">{item.title}</div>
+                        <div className="day-off-iso">
+                          {item.date} · {item.type === 'holiday' ? 'Праздник' : 'День отдыха'}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {(selectedDay.is_sunday || selectedDay.holiday) && <div className="support-card"><strong>Связь с администратором QueueX</strong><a href="https://t.me/Callm7" target="_blank" rel="noreferrer">✈ Telegram @Callm7</a><a href="tel:+998712007700">+998 71 200-77-00 · Ташкент</a><small>Вопросы по записи, переносу смены или праздничным дням — пишите в Telegram: <b>@Callm7</b>.</small></div>}
+          </>
+        ) : (
+          <div className="empty-state">Выберите день в календаре</div>
+        )}
+      </aside>
+    </div>
+  );
+}

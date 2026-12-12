@@ -1,0 +1,14 @@
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS phone VARCHAR(24);
+
+UPDATE staff SET
+  phone = CASE id
+    WHEN 1 THEN '+998 90 123-45-67'
+    WHEN 2 THEN '+998 90 234-56-78'
+    WHEN 3 THEN '+998 91 345-67-89'
+    WHEN 4 THEN '+998 93 456-78-90'
+    WHEN 5 THEN '+998 94 567-89-01'
+    WHEN 6 THEN '+998 97 678-90-12'
+  END,
+  avatar_url = '/avatars/staff-' || id || '.svg'
+WHERE id BETWEEN 1 AND 6;

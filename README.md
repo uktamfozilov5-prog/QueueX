@@ -1,0 +1,85 @@
+# QueueX (Tashkent) — Модуль «Auth, Calendar & Work Schedule / Ish jadvali»
+
+Полнофункциональный full-stack модуль аутентификации (`client` / `admin`, JWT + `bcrypt`), интерактивного календаря с праздниками Узбекистана и управления графиком 12 специалистов для платформы **QueueX**.
+
+## Стек технологий
+
+- **Backend:** Node.js, Express, `pg` (PostgreSQL), `jsonwebtoken`, `bcrypt`
+- **База данных:** PostgreSQL (SQL-миграции `001_work_schedule.sql`, `002_users_auth.sql`, `003_staff_and_calendar.sql`, `004_staff_contacts_avatars.sql`, `005_expand_staff_and_stagger_schedules.sql`, `006_realistic_rotating_weekly_schedule.sql`, `007_uneven_weekly_staff_coverage.sql`)
+- **Frontend:** React + Vite (Netflix / Cinema Dark UI, интерактивный календарь месяца и редактор смен)
+- **Документация API:** `postman_collection.json`
+
+## Базовый график 12 специалистов с разными сменами
+
+| `weekday` | День | Специалисты по графику | Время |
+|---|---|---|---|---|
+| `0` | Понедельник | Несколько специалистов, смены `09:00–20:00` |
+| `1` | Вторник | Несколько специалистов, смены `09:00–20:00` |
+| `2` | Среда | Несколько специалистов, смены `09:00–20:00` |
+| `3` | Четверг | Несколько специалистов, смены `09:00–20:00` |
+| `4` | Пятница | Несколько специалистов, смены `09:00–20:00` |
+| `5` | Суббота | Команда по сменам `10:00–17:00` |
+| `6` | Воскресенье | **Общий выходной (Closed)** |
+
+В таблице `holidays` при миграции предзаполняются праздники и дни отдыха Узбекистана на 2026 год (`2026-01-01`, `2026-03-08`, `2026-03-21`, `2026-05-09`, `2026-09-01`, `2026-10-01`, `2026-12-08`, `2026-12-31`).
+
+## Ролевая модель (`client` и `admin`)
+
+- **`client`** — регистрируется через форму регистрации (`POST /api/auth/register`), входит по `email` и `password` (`POST /api/auth/login`), просматривает календарь (`GET /api/calendar?month=YYYY-MM`) и графики мастеров (`GET /api/staff/:staffId/schedule`).
+- **`admin`** — входит по секретному паролю `ADMIN_SECRET_PASSWORD` (`POST /api/auth/admin-login`), управляет сменами, персональными отгулами и праздничными днями (`holidays`).
+
+## Настройка и запуск
+
+### 1. Переменные окружения
+
+Файл `.env` добавлен в `.gitignore` и не попадает в репозиторий. Скопируйте `.env.example` в `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Переменные:
+- `PORT=3001`
+- `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/queuex_schedule`
+- `CORS_ORIGIN=http://localhost:5173`
+- `JWT_SECRET=change-this-to-a-strong-random-secret`
+- `JWT_EXPIRES_IN=7d`
+- `ADMIN_SECRET_PASSWORD=your_admin_secret_password`
+
+### 2. Миграции, Backend и Frontend
+
+```bash
+cd backend
+npm install
+npm run migrate
+npm test
+npm run dev
+```
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+При отсутствии запущенного внешнего PostgreSQL `backend` автоматически инициализирует встроенный `@electric-sql/pglite` и применяет все 3 SQL-миграции. Frontend доступен на `http://localhost:5173`.
+
+## API Endpoints
+
+### Аутентификация (`/api/auth`)
+- `POST /api/auth/register` — регистрация клиента (`role` всегда `'client'`, `201` / `400` / `409`).
+- `POST /api/auth/login` — вход клиента (`200` / `400` / `401`).
+- `POST /api/auth/admin-login` — вход администратора по `adminPassword` (`200` / `400` / `401`).
+- `GET /api/auth/me` `[verifyToken]` — профиль текущего пользователя (`200` / `401`).
+
+### Календарь, праздники и расписание (`/api`)
+- `GET /api/calendar?month=YYYY-MM` `[verifyToken]` — расписание всех 12 специалистов по дням месяца, `holidays` и `days_off`.
+- `GET /api/holidays` `[verifyToken]` — список праздников и дней отдыха.
+- `POST /api/holidays` `[verifyToken, requireAdmin]` — добавление праздника/дня отдыха (`date`, `title`, `type: 'holiday' | 'rest'`).
+- `DELETE /api/holidays/:id` `[verifyToken, requireAdmin]` — удаление праздника (`200` / `404`).
+- `GET /api/staff` `[verifyToken]` — список специалистов из таблицы `staff`.
+- `GET /api/staff/:staffId/schedule` `[verifyToken]` — смены и будущие `days_off` сотрудника.
+- `POST /api/staff/:staffId/working-hours` `[verifyToken, requireAdmin]` — добавление смены (`400` на Воскресенье или неверное время, `409` на пересечение).
+- `DELETE /api/working-hours/:id` `[verifyToken, requireAdmin]` — удаление смены (`200` / `404`).
+- `POST /api/staff/:staffId/days-off` `[verifyToken, requireAdmin]` — добавление отгула (`201` / `400` / `409`).
+- `DELETE /api/days-off/:id` `[verifyToken, requireAdmin]` — удаление отгула (`200` / `404`).

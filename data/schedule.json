@@ -1,0 +1,152 @@
+{
+  "staff": [
+    {
+      "id": "s2",
+      "name": "Мадина Каримова",
+      "role": "Бровист",
+      "color": "#8c9875"
+    },
+    {
+      "id": "s3",
+      "name": "Азиза Турсунова",
+      "role": "Мастер маникюра",
+      "color": "#8c78a2"
+    },
+    {
+      "id": "s4",
+      "name": "Сардор Рахимов",
+      "role": "Стилист",
+      "color": "#628595"
+    }
+  ],
+  "shifts": [
+    {
+      "id": "s2-1",
+      "staffId": "s2",
+      "weekday": 1,
+      "startTime": "10:00",
+      "endTime": "19:00"
+    },
+    {
+      "id": "s2-2",
+      "staffId": "s2",
+      "weekday": 2,
+      "startTime": "10:00",
+      "endTime": "19:00"
+    },
+    {
+      "id": "s2-3",
+      "staffId": "s2",
+      "weekday": 3,
+      "startTime": "10:00",
+      "endTime": "19:00"
+    },
+    {
+      "id": "s2-4",
+      "staffId": "s2",
+      "weekday": 4,
+      "startTime": "10:00",
+      "endTime": "19:00"
+    },
+    {
+      "id": "s2-5",
+      "staffId": "s2",
+      "weekday": 5,
+      "startTime": "10:00",
+      "endTime": "19:00"
+    },
+    {
+      "id": "s2-6",
+      "staffId": "s2",
+      "weekday": 6,
+      "startTime": "10:00",
+      "endTime": "19:00"
+    },
+    {
+      "id": "s3-1",
+      "staffId": "s3",
+      "weekday": 1,
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    {
+      "id": "s3-2",
+      "staffId": "s3",
+      "weekday": 2,
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    {
+      "id": "s3-3",
+      "staffId": "s3",
+      "weekday": 3,
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    {
+      "id": "s3-4",
+      "staffId": "s3",
+      "weekday": 4,
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    {
+      "id": "s3-5",
+      "staffId": "s3",
+      "weekday": 5,
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    {
+      "id": "s3-6",
+      "staffId": "s3",
+      "weekday": 6,
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    {
+      "id": "s4-1",
+      "staffId": "s4",
+      "weekday": 1,
+      "startTime": "11:00",
+      "endTime": "20:00"
+    },
+    {
+      "id": "s4-2",
+      "staffId": "s4",
+      "weekday": 2,
+      "startTime": "11:00",
+      "endTime": "20:00"
+    },
+    {
+      "id": "s4-3",
+      "staffId": "s4",
+      "weekday": 3,
+      "startTime": "11:00",
+      "endTime": "20:00"
+    },
+    {
+      "id": "s4-4",
+      "staffId": "s4",
+      "weekday": 4,
+      "startTime": "11:00",
+      "endTime": "20:00"
+    },
+    {
+      "id": "s4-5",
+      "staffId": "s4",
+      "weekday": 5,
+      "startTime": "11:00",
+      "endTime": "20:00"
+    },
+    {
+      "id": "s4-6",
+      "staffId": "s4",
+      "weekday": 6,
+      "startTime": "11:00",
+      "endTime": "20:00"
+    }
+  ],
+  "daysOff": [],
+  "users": []
+}
