@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createNetlifyHandler } from '../netlify/functions/api.js';
+import { createNetlifyHandler } from '../netlify/functions/api.mjs';
 
 function makeEvent(path, { method = 'GET', body = null } = {}) {
   return {
