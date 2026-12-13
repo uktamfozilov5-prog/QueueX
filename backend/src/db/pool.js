@@ -115,14 +115,14 @@ export async function createPgliteDb(
   }
 }
 
-export async function createRuntimeDb() {
+export async function createRuntimeDb(connectionString = env.databaseUrl) {
   if (process.env.USE_PGLITE === 'true') {
     return createPgliteDb();
   }
 
   let pool;
   try {
-    pool = createPool();
+    pool = createPool(connectionString);
     await pool.query('SELECT 1');
     const migrationFiles = (await readdir(migrationsDir)).filter((file) => file.endsWith('.sql')).sort();
     await pool.query('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');

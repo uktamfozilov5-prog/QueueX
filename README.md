@@ -67,7 +67,7 @@ npm run dev
 ### Деплой на Netlify
 
 `netlify.toml` настраивает сборку фронтенда и Netlify Function для `/api/*`.
-При использовании Netlify Database подключение передаётся функции как `NETLIFY_DB_URL`.
+При использовании Netlify Database backend получает строку подключения через `@netlify/database`.
 Для внешней PostgreSQL задайте `DATABASE_URL`. Также задайте переменные:
 
 - `JWT_SECRET` — уникальный секрет для подписи токенов.

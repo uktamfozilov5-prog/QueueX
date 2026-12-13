@@ -1,4 +1,5 @@
 import serverless from 'serverless-http';
+import { getConnectionString } from '@netlify/database';
 import { env } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { createRuntimeDb } from '../../src/db/pool.js';
@@ -20,10 +21,6 @@ export async function handler(event, context) {
     throw new Error('Netlify requires a shared PostgreSQL database; disable USE_PGLITE');
   }
 
-  if (!process.env.NETLIFY_DB_URL && !process.env.DATABASE_URL) {
-    throw new Error('Missing Netlify PostgreSQL connection (NETLIFY_DB_URL or DATABASE_URL)');
-  }
-
   for (const name of ['JWT_SECRET', 'ADMIN_SECRET_PASSWORD']) {
     if (!process.env[name]) {
       throw new Error(`Missing required Netlify environment variable: ${name}`);
@@ -31,7 +28,9 @@ export async function handler(event, context) {
   }
 
   if (!handlerPromise) {
-    handlerPromise = createRuntimeDb()
+    const connectionString =
+      process.env.NETLIFY_DB_URL || process.env.DATABASE_URL || getConnectionString();
+    handlerPromise = createRuntimeDb(connectionString)
       .then(createNetlifyHandler)
       .catch((error) => {
         handlerPromise = undefined;

@@ -4,6 +4,9 @@
   publish = "frontend/dist"
   functions = "backend/netlify/functions"
 
+[build.environment]
+  NODE_VERSION = "22.12.0"
+
 [functions]
   node_bundler = "esbuild"
   included_files = ["backend/migrations/**"]
