@@ -91,6 +91,27 @@ export function fetchCalendar(month) {
   return request(`/calendar?month=${encodeURIComponent(month)}`);
 }
 
+export function fetchBookingAvailability(date) {
+  return request(`/bookings/availability?date=${encodeURIComponent(date)}`);
+}
+
+export function fetchBookings(date) {
+  return request(`/bookings?date=${encodeURIComponent(date)}`);
+}
+
+export function createBooking(payload) {
+  return request('/bookings', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function cancelBooking(id) {
+  return request(`/bookings/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 export function fetchHolidays() {
   return request('/holidays');
 }

@@ -2,21 +2,35 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   createDayOff,
   createHoliday,
+  createBooking,
+  cancelBooking,
   deleteDayOff,
   deleteHoliday,
+  fetchBookingAvailability,
+  fetchBookings,
   fetchCalendar,
 } from '../api/scheduleApi';
 
 const WEEKDAY_HEADERS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
+function getTashkentDateParts() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tashkent',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+}
+
 function getCurrentMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const { year, month } = getTashkentDateParts();
+  return `${year}-${month}`;
 }
 
 function getTodayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const { year, month, day } = getTashkentDateParts();
+  return `${year}-${month}-${day}`;
 }
 
 function shiftMonth(monthStr, delta) {
@@ -56,6 +70,13 @@ export default function CalendarView({ isAdmin, onNotify }) {
   const [holidayTitle, setHolidayTitle] = useState('');
   const [holidayType, setHolidayType] = useState('holiday');
   const [busyKey, setBusyKey] = useState(null);
+  const [bookingAvailability, setBookingAvailability] = useState(null);
+  const [bookings, setBookings] = useState([]);
+  const [selectedSlot, setSelectedSlot] = useState('');
+  const [bookingLoading, setBookingLoading] = useState(true);
+  const [bookingError, setBookingError] = useState('');
+  const [bookingBusy, setBookingBusy] = useState(null);
+  const [bookingRefreshKey, setBookingRefreshKey] = useState(0);
 
   const loadCalendar = useCallback(
     async (targetMonth) => {
@@ -82,6 +103,55 @@ export default function CalendarView({ isAdmin, onNotify }) {
   useEffect(() => {
     loadCalendar(month);
   }, [month, loadCalendar]);
+
+  useEffect(() => {
+    let active = true;
+
+    setSelectedSlot('');
+
+    async function refreshBookings() {
+      try {
+        const [availability, bookingData] = await Promise.all([
+          fetchBookingAvailability(selectedDate),
+          fetchBookings(selectedDate),
+        ]);
+        if (!active) return;
+
+        const dayBookings = bookingData.appointments || [];
+        setBookingAvailability(availability);
+        setBookings(dayBookings);
+        setBookingError('');
+        setSelectedSlot((current) => {
+          const currentSlot = availability.slots.find((slot) => slot.start_time === current);
+          return current && !currentSlot?.available ? '' : current;
+        });
+        setCalendarData((current) =>
+          current
+            ? {
+                ...current,
+                days: current.days.map((day) =>
+                  day.date === selectedDate
+                    ? { ...day, booked_count: dayBookings.length }
+                    : day
+                ),
+              }
+            : current
+        );
+      } catch (error) {
+        if (active) setBookingError(error.message);
+      } finally {
+        if (active) setBookingLoading(false);
+      }
+    }
+
+    setBookingLoading(true);
+    refreshBookings();
+    const intervalId = window.setInterval(refreshBookings, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [selectedDate, bookingRefreshKey]);
 
   const leadingPadding = useMemo(() => {
     if (!calendarData?.days?.length) return 0;
@@ -153,6 +223,44 @@ export default function CalendarView({ isAdmin, onNotify }) {
       onNotify({ type: 'error', text: error.message });
     } finally {
       setBusyKey(null);
+    }
+  }
+
+  async function handleCreateBooking() {
+    if (!selectedSlot || !selectedDay) return;
+    setBookingBusy('create');
+    try {
+      const { appointment } = await createBooking({
+        date: selectedDay.date,
+        start_time: selectedSlot,
+      });
+      setSelectedSlot('');
+      setBookingRefreshKey((current) => current + 1);
+      await loadCalendar(month);
+      onNotify({
+        type: 'success',
+        text: `Запись подтверждена: ${appointment.date}, ${appointment.start_time} · ${appointment.staff_name}`,
+      });
+    } catch (error) {
+      setBookingRefreshKey((current) => current + 1);
+      onNotify({ type: 'error', text: error.message });
+    } finally {
+      setBookingBusy(null);
+    }
+  }
+
+  async function handleCancelBooking(bookingId) {
+    setBookingBusy(`cancel-${bookingId}`);
+    try {
+      await cancelBooking(bookingId);
+      setBookingRefreshKey((current) => current + 1);
+      await loadCalendar(month);
+      onNotify({ type: 'success', text: 'Запись отменена' });
+    } catch (error) {
+      setBookingRefreshKey((current) => current + 1);
+      onNotify({ type: 'error', text: error.message });
+    } finally {
+      setBookingBusy(null);
     }
   }
 
@@ -238,7 +346,9 @@ export default function CalendarView({ isAdmin, onNotify }) {
               const isSelected = selectedDay?.date === day.date;
               const isToday = day.date === todayIso;
               const hasDayOff = day.shifts.some((s) => s.is_day_off);
-              const primaryShift = day.shifts[0];
+              const primaryShift =
+                day.shifts.find((shift) => shift.staff_role === 'Dental Specialist') ||
+                day.shifts[0];
 
               let statusClass = 'is-working';
               if (day.is_sunday) {
@@ -282,6 +392,14 @@ export default function CalendarView({ isAdmin, onNotify }) {
                     </div>
                   ) : (
                     <div className="cell-pill is-muted">Нет смен</div>
+                  )}
+                  {primaryShift && day.shifts.length > 1 && (
+                    <div className="cell-shift-hours">
+                      +{day.shifts.length - 1} специалистов
+                    </div>
+                  )}
+                  {day.booked_count > 0 && (
+                    <div className="cell-booked-count">Записей: {day.booked_count}</div>
                   )}
                 </button>
               );
@@ -371,6 +489,125 @@ export default function CalendarView({ isAdmin, onNotify }) {
                 )}
               </div>
             )}
+
+            <section className="booking-panel" aria-live="polite">
+              <div className="booking-panel-heading">
+                <h3 className="section-label">Онлайн-запись к стоматологу</h3>
+                <span>Обновление каждые 15 сек.</span>
+              </div>
+
+              {bookingLoading ? (
+                <div className="empty-state">Проверяем свободное время...</div>
+              ) : bookingError ? (
+                <div className="inline-error" role="alert">
+                  Не удалось обновить записи: {bookingError}. Повторная проверка через 15 секунд.
+                </div>
+              ) : (
+                <>
+                  {bookingAvailability?.staff && (
+                    <div className="booking-doctor">
+                      <img
+                        className="staff-avatar"
+                        src={bookingAvailability.staff.avatar_url || `/avatars/staff-${bookingAvailability.staff.id}.svg`}
+                        alt={bookingAvailability.staff.name}
+                      />
+                      <div>
+                        <strong>{bookingAvailability.staff.name}</strong>
+                        <span>{bookingAvailability.staff.branch}</span>
+                        {bookingAvailability.shift && (
+                          <span>
+                            Смена {bookingAvailability.shift.start_time}–{bookingAvailability.shift.end_time}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {bookingAvailability?.is_closed ? (
+                    <div className="inspector-status is-rest">
+                      <strong>Запись на эту дату недоступна</strong>
+                      <p>{bookingAvailability.closed_reason}</p>
+                    </div>
+                  ) : bookingAvailability?.slots?.length ? (
+                    <>
+                      {!isAdmin && (
+                        <>
+                          <p className="booking-hint">Выберите свободное время. Занятые слоты заблокированы.</p>
+                          <div className="booking-slot-grid">
+                            {bookingAvailability.slots.map((slot) => (
+                              <button
+                                key={slot.start_time}
+                                type="button"
+                                className={`booking-slot ${!slot.available ? 'is-booked' : ''} ${selectedSlot === slot.start_time ? 'is-selected' : ''}`}
+                                disabled={!slot.available || bookingBusy !== null}
+                                onClick={() => setSelectedSlot(slot.start_time)}
+                              >
+                                {slot.start_time}
+                                <span>{slot.available ? 'Свободно' : 'Занято'}</span>
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-netflix full-width"
+                            disabled={
+                              !selectedSlot ||
+                              !bookingAvailability.slots.some(
+                                (slot) => slot.start_time === selectedSlot && slot.available
+                              ) ||
+                              bookingBusy !== null ||
+                              Boolean(bookingError)
+                            }
+                            onClick={handleCreateBooking}
+                          >
+                            {bookingBusy === 'create'
+                              ? 'Подтверждаем...'
+                              : selectedSlot
+                                ? `Подтвердить запись на ${selectedSlot}`
+                                : 'Сначала выберите время'}
+                          </button>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <div className="empty-state">Свободных слотов на эту дату нет</div>
+                  )}
+
+                  <div className="booking-list">
+                    <h4 className="section-label">
+                      {isAdmin ? 'Записи на день' : 'Занятые слоты'}
+                    </h4>
+                    {bookings.length === 0 ? (
+                      <p className="booking-empty">На эту дату записей пока нет.</p>
+                    ) : (
+                      bookings.map((booking) => (
+                        <div key={booking.id} className="booking-row">
+                          <div>
+                            <strong>{booking.start_time}–{booking.end_time}</strong>
+                            <span>{booking.staff_name}</span>
+                            {isAdmin ? (
+                              <small>{booking.client_name} · {booking.client_email}</small>
+                            ) : (
+                              <small>{booking.is_mine ? 'Ваша запись' : 'Время занято'}</small>
+                            )}
+                          </div>
+                          {(isAdmin || booking.is_mine) && (
+                            <button
+                              type="button"
+                              className="btn-danger-ghost"
+                              disabled={bookingBusy !== null}
+                              onClick={() => handleCancelBooking(booking.id)}
+                            >
+                              {bookingBusy === `cancel-${booking.id}` ? 'Отмена...' : 'Отменить'}
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
 
             {isAdmin && !selectedDay.is_sunday && !selectedDay.holiday && (
               <form className="holiday-create-form" onSubmit={handleAddHoliday}>

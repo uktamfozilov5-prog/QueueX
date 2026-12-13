@@ -127,6 +127,27 @@ export function validateDayOffInput(body) {
   return { date: assertValidCalendarDate(body.date) };
 }
 
+export function validateBookingInput(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw badRequest('Тело запроса должно быть JSON-объектом');
+  }
+
+  const date = assertValidCalendarDate(body.date);
+  const parsedStart = parseTimeToSeconds(body.start_time, 'start_time');
+  const match = TIME_PATTERN.exec(parsedStart.normalized);
+  const minute = Number(match[2]);
+  const second = match[3] ? Number(match[3]) : 0;
+
+  if (minute % 30 !== 0 || second !== 0) {
+    throw badRequest('Время записи должно начинаться с интервалом 30 минут');
+  }
+
+  return {
+    date,
+    start_time: `${match[1]}:${match[2]}`,
+  };
+}
+
 export function validateMonthQuery(month) {
   if (month === undefined || month === null || month === '') {
     const now = new Date();

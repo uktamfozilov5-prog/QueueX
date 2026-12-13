@@ -1418,6 +1418,12 @@ button:disabled {
   color: var(--text-muted);
 }
 
+.cell-booked-count {
+  color: #fda4af;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
 .day-inspector {
   display: flex;
   flex-direction: column;
@@ -1471,6 +1477,120 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.booking-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: rgba(11, 11, 15, 0.55);
+}
+
+.booking-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.booking-panel-heading > span,
+.booking-doctor span,
+.booking-row span,
+.booking-row small {
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+}
+
+.booking-doctor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+
+.booking-doctor > div,
+.booking-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.booking-doctor strong,
+.booking-row strong {
+  font-size: 0.86rem;
+}
+
+.booking-hint,
+.booking-empty {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.booking-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.booking-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 4px;
+  border: 1px solid var(--emerald-border);
+  border-radius: var(--radius-sm);
+  background: var(--emerald-soft);
+  color: #6ee7b7;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.booking-slot span {
+  font-size: 0.64rem;
+  font-weight: 500;
+}
+
+.booking-slot.is-selected {
+  outline: 2px solid var(--netflix-red);
+  outline-offset: 1px;
+}
+
+.booking-slot.is-booked {
+  border-color: var(--border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.booking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.booking-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+
+.booking-row .btn-danger-ghost {
+  flex-shrink: 0;
 }
 
 .inspector-shift-card {

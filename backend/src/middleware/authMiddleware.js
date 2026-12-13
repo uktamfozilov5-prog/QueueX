@@ -42,3 +42,15 @@ export function requireAdmin(req, _res, next) {
 
   return next();
 }
+
+export function requireClient(req, _res, next) {
+  if (!req.user) {
+    return next(unauthorized('Пользователь не авторизован'));
+  }
+
+  if (req.user.role !== 'client') {
+    return next(forbidden('Запись доступна только клиентам'));
+  }
+
+  return next();
+}

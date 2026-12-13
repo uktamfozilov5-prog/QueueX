@@ -314,7 +314,7 @@ export default function ScheduleEditor({ user, onLogout, onNotify }) {
               className={`view-tab ${activeView === 'staff' ? 'is-active' : ''}`}
               onClick={() => setActiveView('staff')}
             >
-              Мастера (6)
+              Специалисты ({staffList.length})
             </button>
           </div>
 
@@ -339,7 +339,7 @@ export default function ScheduleEditor({ user, onLogout, onNotify }) {
       </section>
       {!isAdmin && (
         <div className="readonly-banner">
-          Режим клиента: вы можете просматривать календарь праздников, расписание всех специалистов и выходные дни. Изменение графика доступно только администратору QueueX.
+          Выберите дату в календаре, чтобы записаться к дежурному стоматологу. Занятые слоты общие для всех клиентов и обновляются автоматически; управление расписанием доступно администратору.
         </div>
       )}
 

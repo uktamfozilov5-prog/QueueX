@@ -78,7 +78,9 @@ export async function createPgliteDb(
       const existingTables = await client.query("SELECT to_regclass('public.staff') AS table_name");
       if (existingTables.rows[0]?.table_name) {
         await client.exec('CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');
-        for (const baseline of files.filter((file) => !file.startsWith('004_'))) {
+        for (const baseline of files.filter(
+          (file) => Number.parseInt(file.slice(0, 3), 10) <= 7 && !file.startsWith('004_')
+        )) {
           await client.query('INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [baseline]);
         }
       } else {

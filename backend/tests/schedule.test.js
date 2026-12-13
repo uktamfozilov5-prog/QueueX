@@ -45,6 +45,10 @@ function createInMemoryDb() {
         return { rows: staff.map((s) => ({ ...s })), rowCount: staff.length };
       }
 
+      if (normalized.startsWith('SELECT TO_CHAR(appointment_date,') && normalized.includes('GROUP BY appointment_date')) {
+        return { rows: [], rowCount: 0 };
+      }
+
       if (normalized.startsWith('SELECT id FROM users WHERE email = $1')) {
         const [email] = params;
         const rows = users.filter((u) => u.email === email).slice(0, 1).map((u) => ({ id: u.id }));
@@ -408,6 +412,8 @@ describe('QueueX Staff, Calendar & Holidays (PostgreSQL SQL via PGlite)', () => 
     const jamshidShift = dec14.shifts.find((shift) => shift.staff_name === 'Jamshid Karimov');
     assert.ok(jamshidShift);
     assert.equal(jamshidShift.is_day_off, true);
+    assert.ok(dec14.shifts.some((shift) => shift.staff_name === 'Rustam Aliev'));
+    assert.ok(dec14.shifts.some((shift) => shift.staff_role !== 'Dental Specialist'));
 
     const dec12 = calendarRes.body.days.find((d) => d.date === '2026-12-12');
     const dilnozaShift = dec12.shifts.find((shift) => shift.staff_name === 'Dilnoza Khakimova');
@@ -423,5 +429,88 @@ describe('QueueX Staff, Calendar & Holidays (PostgreSQL SQL via PGlite)', () => 
     const dec31 = calendarRes.body.days.find((d) => d.date === '2026-12-31');
     assert.equal(dec31.holiday.type, 'rest');
     assert.equal(dec31.is_closed, true);
+  });
+
+  it('shares booking status, prevents duplicate slots, and keeps client details private', async () => {
+    const adminAuth = await request(app).post('/api/auth/admin-login').send({
+      adminPassword: 'super_secret_admin_2026',
+    });
+    const adminToken = adminAuth.body.token;
+
+    const clients = await Promise.all([
+      request(app).post('/api/auth/register').send({
+        full_name: 'First Booking Client',
+        email: 'booking-one@queuex.uz',
+        password: 'password123',
+      }),
+      request(app).post('/api/auth/register').send({
+        full_name: 'Second Booking Client',
+        email: 'booking-two@queuex.uz',
+        password: 'password123',
+      }),
+    ]);
+    assert.deepEqual(clients.map((response) => response.status), [201, 201]);
+
+    const date = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000);
+    while (date.getUTCDay() !== 1) date.setUTCDate(date.getUTCDate() + 1);
+    const dateIso = date.toISOString().slice(0, 10);
+    const authHeaders = clients.map((response) => ({
+      Authorization: `Bearer ${response.body.token}`,
+    }));
+
+    const availability = await request(app)
+      .get(`/api/bookings/availability?date=${dateIso}`)
+      .set(authHeaders[0]);
+    assert.equal(availability.status, 200);
+    assert.ok(availability.body.staff.name);
+    assert.ok(availability.body.slots.some((slot) => slot.available));
+
+    const slot = availability.body.slots.find((item) => item.available).start_time;
+    const attempts = await Promise.all(
+      authHeaders.map((headers) =>
+        request(app)
+          .post('/api/bookings')
+          .set(headers)
+          .send({ date: dateIso, start_time: slot })
+      )
+    );
+    assert.equal(attempts.filter((response) => response.status === 201).length, 1);
+    assert.equal(attempts.filter((response) => response.status === 409).length, 1);
+
+    const ownerIndex = attempts.findIndex((response) => response.status === 201);
+    const owner = clients[ownerIndex].body.user;
+    const publicBookings = await request(app)
+      .get(`/api/bookings?date=${dateIso}`)
+      .set(authHeaders[1 - ownerIndex]);
+    assert.equal(publicBookings.status, 200);
+    assert.equal(publicBookings.body.appointments.length, 1);
+    assert.equal(publicBookings.body.appointments[0].is_mine, false);
+    assert.equal('client_name' in publicBookings.body.appointments[0], false);
+    assert.equal('client_email' in publicBookings.body.appointments[0], false);
+
+    const ownerBookings = await request(app)
+      .get(`/api/bookings?date=${dateIso}`)
+      .set(authHeaders[ownerIndex]);
+    assert.equal(ownerBookings.body.appointments[0].is_mine, true);
+
+    const adminBookings = await request(app)
+      .get(`/api/bookings?date=${dateIso}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(adminBookings.status, 200);
+    assert.equal(adminBookings.body.appointments[0].client_name, owner.full_name);
+
+    const calendar = await request(app)
+      .get(`/api/calendar?month=${dateIso.slice(0, 7)}`)
+      .set(authHeaders[0]);
+    const bookedDay = calendar.body.days.find((day) => day.date === dateIso);
+    assert.equal(bookedDay.booked_count, 1);
+
+    const refreshedAvailability = await request(app)
+      .get(`/api/bookings/availability?date=${dateIso}`)
+      .set(authHeaders[1 - ownerIndex]);
+    assert.equal(
+      refreshedAvailability.body.slots.find((item) => item.start_time === slot).available,
+      false
+    );
   });
 });

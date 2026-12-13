@@ -5,8 +5,8 @@
 ## Стек технологий
 
 - **Backend:** Node.js, Express, `pg` (PostgreSQL), `jsonwebtoken`, `bcrypt`
-- **База данных:** PostgreSQL (SQL-миграции `001_work_schedule.sql`, `002_users_auth.sql`, `003_staff_and_calendar.sql`, `004_staff_contacts_avatars.sql`, `005_expand_staff_and_stagger_schedules.sql`, `006_realistic_rotating_weekly_schedule.sql`, `007_uneven_weekly_staff_coverage.sql`)
-- **Frontend:** React + Vite (Netflix / Cinema Dark UI, интерактивный календарь месяца и редактор смен)
+- **База данных:** PostgreSQL (SQL-миграции `001_work_schedule.sql`–`009_staff_scoped_booking_slots.sql`)
+- **Frontend:** React + Vite (интерактивный календарь, онлайн-запись к двум чередующимся стоматологам и редактор смен)
 - **Документация API:** `postman_collection.json`
 
 ## Базовый график 12 специалистов с разными сменами
@@ -25,8 +25,10 @@
 
 ## Ролевая модель (`client` и `admin`)
 
-- **`client`** — регистрируется через форму регистрации (`POST /api/auth/register`), входит по `email` и `password` (`POST /api/auth/login`), просматривает календарь (`GET /api/calendar?month=YYYY-MM`) и графики мастеров (`GET /api/staff/:staffId/schedule`).
+- **`client`** — регистрируется через форму регистрации (`POST /api/auth/register`), входит по `email` и `password` (`POST /api/auth/login`), просматривает календарь и графики, записывается на свободные 30-минутные интервалы и отменяет собственные записи.
 - **`admin`** — входит по секретному паролю `ADMIN_SECRET_PASSWORD` (`POST /api/auth/admin-login`), управляет сменами, персональными отгулами и праздничными днями (`holidays`).
+
+Два стоматолога работают по очереди: в каждый рабочий день календарь и форма записи показывают дежурного специалиста. Свободные слоты и уже созданные записи общие для всех клиентов; список обновляется автоматически каждые 15 секунд. Имена и email клиентов видны только администратору. Повторную бронь одного слота предотвращает уникальное ограничение базы данных.
 
 ## Настройка и запуск
 
@@ -62,7 +64,7 @@ npm install
 npm run dev
 ```
 
-При отсутствии запущенного внешнего PostgreSQL `backend` автоматически инициализирует встроенный `@electric-sql/pglite` и применяет все 3 SQL-миграции. Frontend доступен на `http://localhost:5173`.
+При отсутствии запущенного внешнего PostgreSQL `backend` автоматически инициализирует встроенный `@electric-sql/pglite` и применяет SQL-миграции. Frontend доступен на `http://localhost:5173`.
 
 ### Деплой на Netlify
 
@@ -85,6 +87,10 @@ npm run dev
 
 ### Календарь, праздники и расписание (`/api`)
 - `GET /api/calendar?month=YYYY-MM` `[verifyToken]` — расписание всех 12 специалистов по дням месяца, `holidays` и `days_off`.
+- `GET /api/bookings/availability?date=YYYY-MM-DD` `[verifyToken]` — дежурный стоматолог, часы смены и свободные 30-минутные интервалы.
+- `GET /api/bookings?date=YYYY-MM-DD` `[verifyToken]` — занятые интервалы дня; данные клиентов доступны только администратору.
+- `POST /api/bookings` `[verifyToken, requireClient]` — запись на свободное время (`date`, `start_time`; `409`, если слот уже занят).
+- `DELETE /api/bookings/:id` `[verifyToken]` — отмена собственной записи клиентом или любой записи администратором.
 - `GET /api/holidays` `[verifyToken]` — список праздников и дней отдыха.
 - `POST /api/holidays` `[verifyToken, requireAdmin]` — добавление праздника/дня отдыха (`date`, `title`, `type: 'holiday' | 'rest'`).
 - `DELETE /api/holidays/:id` `[verifyToken, requireAdmin]` — удаление праздника (`200` / `404`).

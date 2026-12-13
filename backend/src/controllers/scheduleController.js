@@ -2,12 +2,53 @@ import { conflict, notFound } from '../utils/errors.js';
 import {
   parsePositiveInt,
   validateDayOffInput,
+  validateBookingInput,
   validateHolidayInput,
   validateMonthQuery,
   validateWorkingHoursInput,
 } from '../validators/scheduleValidator.js';
 
-function buildMonthCalendar({ year, monthNumber, month, staff, workingHours, holidays, daysOff }) {
+const DOCTOR_ROLE = 'Dental Specialist';
+const ROTATION_ANCHOR = '2026-12-14';
+const SLOT_MINUTES = 30;
+
+function getWeekday(date) {
+  const [year, month, day] = date.split('-').map(Number);
+  return (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+}
+
+function getRotationOrdinal(date) {
+  const [year, month, day] = date.split('-').map(Number);
+  const [anchorYear, anchorMonth, anchorDay] = ROTATION_ANCHOR.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  const anchor = new Date(Date.UTC(anchorYear, anchorMonth - 1, anchorDay));
+  const weekday = (utcDate.getUTCDay() + 6) % 7;
+  const anchorWeekday = (anchor.getUTCDay() + 6) % 7;
+  const weekStart = utcDate.getTime() - weekday * 86400000;
+  const anchorWeekStart = anchor.getTime() - anchorWeekday * 86400000;
+  const fullWeeks = Math.round((weekStart - anchorWeekStart) / (7 * 86400000));
+  return fullWeeks * 6 + weekday;
+}
+
+function getOnDutyDoctor(date, doctors) {
+  if (doctors.length < 2) {
+    throw new Error('Для чередования в расписании нужны два специалиста со специальностью Dental Specialist');
+  }
+  const ordinal = getRotationOrdinal(date);
+  const index = ((ordinal % doctors.length) + doctors.length) % doctors.length;
+  return doctors[index];
+}
+
+function buildMonthCalendar({
+  year,
+  monthNumber,
+  month,
+  staff,
+  workingHours,
+  holidays,
+  daysOff,
+  bookingCounts,
+}) {
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
   const staffMap = new Map(staff.map((member) => [member.id, member]));
   const holidayByDate = new Map(holidays.map((item) => [item.date, item]));
@@ -30,6 +71,12 @@ function buildMonthCalendar({ year, monthNumber, month, staff, workingHours, hol
     shiftsByWeekday.get(shift.weekday).push(shift);
   }
 
+  const doctors = staff
+    .filter((member) => member.role === DOCTOR_ROLE)
+    .sort((a, b) => a.id - b.id);
+  const useDoctorRotation = doctors.length >= 2;
+  const doctorIds = new Set(doctors.map((doctor) => doctor.id));
+
   const days = [];
   for (let day = 1; day <= daysInMonth; day += 1) {
     const dateStr = `${month}-${String(day).padStart(2, '0')}`;
@@ -40,7 +87,14 @@ function buildMonthCalendar({ year, monthNumber, month, staff, workingHours, hol
     const isClosed = isSunday || Boolean(holiday);
     const dayOffList = daysOffByDate.get(dateStr) || [];
 
-    const rawShifts = isClosed ? [] : shiftsByWeekday.get(weekday) || [];
+    let rawShifts = isClosed ? [] : shiftsByWeekday.get(weekday) || [];
+    if (useDoctorRotation) {
+      const onDutyDoctor = getOnDutyDoctor(dateStr, doctors);
+      rawShifts = rawShifts.filter(
+        (shift) => !doctorIds.has(shift.staff_id) || shift.staff_id === onDutyDoctor.id
+      );
+    }
+
     const shifts = rawShifts.map((shift) => {
       const specialist = staffMap.get(shift.staff_id);
       return {
@@ -63,10 +117,130 @@ function buildMonthCalendar({ year, monthNumber, month, staff, workingHours, hol
       is_closed: isClosed,
       shifts,
       days_off: dayOffList,
+      booked_count: bookingCounts.get(dateStr) || 0,
     });
   }
 
   return days;
+}
+
+function getTashkentNow() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tashkent',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return {
+    date: `${values.year}-${values.month}-${values.day}`,
+    minutes: Number(values.hour) * 60 + Number(values.minute),
+  };
+}
+
+function isBookingInPast(date, startTime) {
+  const now = getTashkentNow();
+  if (date !== now.date) return date < now.date;
+  const [hours, minutes] = startTime.split(':').map(Number);
+  return hours * 60 + minutes <= now.minutes;
+}
+
+function timeToMinutes(time) {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function formatTime(minutes) {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+function createSlots(startTime, endTime, occupiedSlots, date) {
+  const slots = [];
+  const shiftEnd = timeToMinutes(endTime);
+  for (let start = timeToMinutes(startTime); start + SLOT_MINUTES <= shiftEnd; start += SLOT_MINUTES) {
+    const time = formatTime(start);
+    slots.push({
+      start_time: time,
+      end_time: formatTime(start + SLOT_MINUTES),
+      available: !occupiedSlots.has(time) && !isBookingInPast(date, time),
+    });
+  }
+  return slots;
+}
+
+async function getBookingAvailability(db, date) {
+  const weekday = getWeekday(date);
+  if (weekday === 6) {
+    return {
+      date,
+      is_closed: true,
+      closed_reason: 'Воскресенье — выходной день',
+      staff: null,
+      shift: null,
+      slots: [],
+    };
+  }
+
+  const doctorsResult = await db.query(
+    `SELECT id, name, role, branch, avatar, avatar_url, phone
+     FROM staff
+     WHERE role = $1
+     ORDER BY id ASC
+     LIMIT 2`,
+    [DOCTOR_ROLE]
+  );
+  const doctor = getOnDutyDoctor(date, doctorsResult.rows);
+  const [shiftResult, holidayResult, daysOffResult, bookingsResult] = await Promise.all([
+    db.query(
+      `SELECT TO_CHAR(start_time, 'HH24:MI') AS start_time,
+              TO_CHAR(end_time, 'HH24:MI') AS end_time
+       FROM working_hours
+       WHERE staff_id = $1 AND weekday = $2
+       ORDER BY start_time ASC
+       LIMIT 1`,
+      [doctor.id, weekday]
+    ),
+    db.query('SELECT title, type FROM holidays WHERE date = $1::date LIMIT 1', [date]),
+    db.query('SELECT id FROM days_off WHERE staff_id = $1 AND date = $2::date LIMIT 1', [
+      doctor.id,
+      date,
+    ]),
+    db.query(
+      `SELECT TO_CHAR(start_time, 'HH24:MI') AS start_time
+       FROM appointments
+       WHERE staff_id = $1
+         AND appointment_date = $2::date
+         AND status = 'booked'`,
+      [doctor.id, date]
+    ),
+  ]);
+
+  const shift = shiftResult.rows[0] || null;
+  const holiday = holidayResult.rows[0] || null;
+  const isDayOff = daysOffResult.rows.length > 0;
+  const occupiedSlots = new Set(bookingsResult.rows.map((booking) => booking.start_time));
+  const closedReason = holiday
+    ? `${holiday.type === 'holiday' ? 'Праздничный день' : 'Выходной'}: ${holiday.title}`
+    : isDayOff
+      ? 'Специалист не работает в этот день'
+      : !shift
+        ? 'Для специалиста не назначена смена'
+        : null;
+
+  return {
+    date,
+    is_closed: Boolean(closedReason),
+    closed_reason: closedReason,
+    staff: doctor,
+    shift,
+    slots:
+      !closedReason && shift
+        ? createSlots(shift.start_time, shift.end_time, occupiedSlots, date)
+        : [],
+  };
 }
 
 export function createScheduleController(db) {
@@ -91,7 +265,13 @@ export function createScheduleController(db) {
         const monthStart = `${month}-01`;
         const monthEnd = `${month}-${String(daysInMonth).padStart(2, '0')}`;
 
-        const [staffResult, workingHoursResult, holidaysResult, daysOffResult] =
+        const [
+          staffResult,
+          workingHoursResult,
+          holidaysResult,
+          daysOffResult,
+          bookingCountsResult,
+        ] =
           await Promise.all([
             db.query(
               `SELECT id, name, role, branch, avatar, assigned_weekday
@@ -128,8 +308,21 @@ export function createScheduleController(db) {
                ORDER BY d.date ASC, d.staff_id ASC`,
               [monthStart, monthEnd]
             ),
+            db.query(
+              `SELECT TO_CHAR(appointment_date, 'YYYY-MM-DD') AS date,
+                      COUNT(*)::INTEGER AS booked_count
+               FROM appointments
+               WHERE appointment_date >= $1::date
+                 AND appointment_date <= $2::date
+                 AND status = 'booked'
+               GROUP BY appointment_date`,
+              [monthStart, monthEnd]
+            ),
           ]);
 
+        const bookingCounts = new Map(
+          bookingCountsResult.rows.map((item) => [item.date, Number(item.booked_count)])
+        );
         const days = buildMonthCalendar({
           year,
           monthNumber,
@@ -138,6 +331,7 @@ export function createScheduleController(db) {
           workingHours: workingHoursResult.rows,
           holidays: holidaysResult.rows,
           daysOff: daysOffResult.rows,
+          bookingCounts,
         });
 
         return res.status(200).json({
@@ -147,6 +341,125 @@ export function createScheduleController(db) {
           holidays: holidaysResult.rows,
           days_off: daysOffResult.rows,
           days,
+        });
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async getBookingAvailability(req, res, next) {
+      try {
+        const { date } = validateDayOffInput({ date: req.query.date });
+        const availability = await getBookingAvailability(db, date);
+        return res.status(200).json(availability);
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async listBookings(req, res, next) {
+      try {
+        const { date } = validateDayOffInput({ date: req.query.date });
+        const isAdmin = req.user.role === 'admin';
+        const result = await db.query(
+          `SELECT a.id,
+                  a.user_id,
+                  a.staff_id,
+                  TO_CHAR(a.appointment_date, 'YYYY-MM-DD') AS date,
+                  TO_CHAR(a.start_time, 'HH24:MI') AS start_time,
+                  TO_CHAR(a.end_time, 'HH24:MI') AS end_time,
+                  a.status,
+                  s.name AS staff_name,
+                  CASE WHEN $2::boolean THEN u.full_name END AS client_name,
+                  CASE WHEN $2::boolean THEN u.email END AS client_email,
+                  (a.user_id = $3) AS is_mine
+           FROM appointments a
+           JOIN staff s ON s.id = a.staff_id
+           JOIN users u ON u.id = a.user_id
+           WHERE a.appointment_date = $1::date
+             AND a.status = 'booked'
+           ORDER BY a.start_time ASC`,
+          [date, isAdmin, isAdmin ? 0 : req.user.id]
+        );
+        return res.status(200).json({
+          appointments: result.rows.map((appointment) => {
+            if (isAdmin) return appointment;
+            const { client_name, client_email, ...publicAppointment } = appointment;
+            return publicAppointment;
+          }),
+        });
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async createBooking(req, res, next) {
+      try {
+        const { date, start_time } = validateBookingInput(req.body);
+        if (isBookingInPast(date, start_time)) {
+          throw conflict('Нельзя записаться на прошедшее время');
+        }
+
+        const availability = await getBookingAvailability(db, date);
+        const slot = availability.slots.find((item) => item.start_time === start_time);
+        if (!slot?.available) {
+          throw conflict(
+            availability.closed_reason ||
+              'Это время уже занято или недоступно для записи'
+          );
+        }
+
+        const result = await db.query(
+          `INSERT INTO appointments (
+             user_id, staff_id, appointment_date, start_time, end_time
+           )
+           VALUES ($1, $2, $3::date, $4::time, $5::time)
+           RETURNING id,
+                     user_id,
+                     staff_id,
+                     TO_CHAR(appointment_date, 'YYYY-MM-DD') AS date,
+                     TO_CHAR(start_time, 'HH24:MI') AS start_time,
+                     TO_CHAR(end_time, 'HH24:MI') AS end_time,
+                     status`,
+          [req.user.id, availability.staff.id, date, slot.start_time, slot.end_time]
+        );
+
+        return res.status(201).json({
+          appointment: {
+            ...result.rows[0],
+            staff_name: availability.staff.name,
+          },
+        });
+      } catch (error) {
+        if (error?.code === '23505') {
+          return next(conflict('Это время уже забронировал другой клиент'));
+        }
+        return next(error);
+      }
+    },
+
+    async cancelBooking(req, res, next) {
+      try {
+        const id = parsePositiveInt(req.params.id, 'id');
+        const isAdmin = req.user.role === 'admin';
+        const result = await db.query(
+          isAdmin
+            ? `UPDATE appointments
+               SET status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP
+               WHERE id = $1 AND status = 'booked'
+               RETURNING id`
+            : `UPDATE appointments
+               SET status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP
+               WHERE id = $1 AND user_id = $2 AND status = 'booked'
+               RETURNING id`,
+          isAdmin ? [id] : [id, req.user.id]
+        );
+        if (result.rows.length === 0) {
+          throw notFound('Активная запись не найдена');
+        }
+        return res.status(200).json({
+          message: 'Запись отменена',
+          appointment_id: result.rows[0].id,
         });
       } catch (error) {
         return next(error);
