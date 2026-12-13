@@ -1,10 +1,19 @@
 import cors from 'cors';
 import express from 'express';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createScheduleRouter } from './routes/scheduleRoutes.js';
+
+const avatarDirectories = [
+  resolve(process.cwd(), 'frontend/public/avatars'),
+  resolve(process.cwd(), '../frontend/public/avatars'),
+  resolve(process.cwd(), '../../frontend/public/avatars'),
+  resolve(process.cwd(), '../../../frontend/public/avatars'),
+  resolve(process.cwd(), '../../../../frontend/public/avatars'),
+];
+const avatarsDirectory = avatarDirectories.find(existsSync) || avatarDirectories[0];
 
 export function createApp({ db, corsOrigin = '*', normalizeNetlifyPath = false }) {
   const app = express();
@@ -31,7 +40,7 @@ export function createApp({ db, corsOrigin = '*', normalizeNetlifyPath = false }
 
   app.use(cors({ origin: corsOrigin }));
   app.use(express.json());
-  app.use('/avatars', express.static(resolve(dirname(fileURLToPath(import.meta.url)), '../../frontend/public/avatars')));
+  app.use('/avatars', express.static(avatarsDirectory));
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok', service: 'queuex-work-schedule' });

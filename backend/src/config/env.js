@@ -1,20 +1,16 @@
 import dotenv from 'dotenv';
 import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const backendEnv = resolve(__dirname, '../../.env');
-const rootEnv = resolve(__dirname, '../../../.env');
-const workspaceEnv = resolve(__dirname, '../../../.env');
+const envFiles = [
+  resolve(process.cwd(), 'backend/.env'),
+  resolve(process.cwd(), '.env'),
+  resolve(process.cwd(), '../.env'),
+  resolve(process.cwd(), '../../.env'),
+];
+const envFile = envFiles.find(existsSync);
 
-if (existsSync(backendEnv)) {
-  dotenv.config({ path: backendEnv });
-} else if (existsSync(rootEnv)) {
-  dotenv.config({ path: rootEnv });
-} else {
-  if (existsSync(workspaceEnv)) dotenv.config({ path: workspaceEnv });
-}
+if (envFile) dotenv.config({ path: envFile });
 
 export const env = {
   port: Number(process.env.PORT) || 3001,

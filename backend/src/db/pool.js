@@ -1,16 +1,21 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
 import pg from 'pg';
 import { env } from '../config/env.js';
 
 const { Pool } = pg;
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repositoryMigrationsDir = resolve(process.cwd(), 'backend/migrations');
-const migrationsDir = existsSync(repositoryMigrationsDir)
-  ? repositoryMigrationsDir
-  : resolve(__dirname, '../../migrations');
+const backendDirectories = [
+  resolve(process.cwd(), 'backend'),
+  process.cwd(),
+  resolve(process.cwd(), '..'),
+  resolve(process.cwd(), '../..'),
+  resolve(process.cwd(), '../../..'),
+];
+const backendDirectory =
+  backendDirectories.find((directory) => existsSync(resolve(directory, 'migrations'))) ||
+  process.cwd();
+const migrationsDir = resolve(backendDirectory, 'migrations');
 
 export function createPool(connectionString = env.databaseUrl) {
   return new Pool({ connectionString });
@@ -56,7 +61,7 @@ async function acquirePgliteLock(dataDir) {
 }
 
 export async function createPgliteDb(
-  dataDir = process.env.PGLITE_DATA_DIR || resolve(__dirname, '../../.pglite-runtime')
+  dataDir = process.env.PGLITE_DATA_DIR || resolve(backendDirectory, '.pglite-runtime')
 ) {
   const { PGlite } = await import('@electric-sql/pglite');
   const releaseLock = await acquirePgliteLock(dataDir);
