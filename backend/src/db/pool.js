@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +7,10 @@ import { env } from '../config/env.js';
 
 const { Pool } = pg;
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const migrationsDir = resolve(__dirname, '../../migrations');
+const repositoryMigrationsDir = resolve(process.cwd(), 'backend/migrations');
+const migrationsDir = existsSync(repositoryMigrationsDir)
+  ? repositoryMigrationsDir
+  : resolve(__dirname, '../../migrations');
 
 export function createPool(connectionString = env.databaseUrl) {
   return new Pool({ connectionString });

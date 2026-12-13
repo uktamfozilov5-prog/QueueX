@@ -19,6 +19,7 @@ if (existsSync(backendEnv)) {
 export const env = {
   port: Number(process.env.PORT) || 3001,
   databaseUrl:
+    process.env.NETLIFY_DB_URL ||
     process.env.DATABASE_URL ||
     'postgresql://postgres:postgres@localhost:5432/queuex_schedule',
   corsOrigin: process.env.CORS_ORIGIN || '*',

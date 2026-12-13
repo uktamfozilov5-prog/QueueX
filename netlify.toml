@@ -1,7 +1,18 @@
 [build]
-  base = "frontend"
-  command = "npm run build"
-  publish = "dist"
+  base = "."
+  command = "npm ci --prefix frontend && npm ci --prefix backend && npm run build --prefix frontend"
+  publish = "frontend/dist"
+  functions = "backend/netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["backend/migrations/**"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"
