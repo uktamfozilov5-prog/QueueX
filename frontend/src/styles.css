@@ -1691,4 +1691,423 @@ button:disabled {
   }
 }
 
+.day-inspector {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  gap: 16px;
+  padding: 16px;
+}
+
+.inspector-shifts {
+  gap: 8px;
+}
+
+.staff-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.staff-list-heading > span {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.staff-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+}
+
+.staff-search:focus-within {
+  border-color: rgba(185, 28, 28, 0.7);
+  box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.12);
+}
+
+.staff-search svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.staff-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.staff-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.staff-list-shell {
+  position: relative;
+  min-height: 48px;
+}
+
+.staff-list-shell::before,
+.staff-list-shell::after {
+  position: absolute;
+  z-index: 1;
+  right: 6px;
+  left: 0;
+  height: 14px;
+  content: "";
+  pointer-events: none;
+}
+
+.staff-list-shell::before {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(24, 24, 31, 0.94), transparent);
+}
+
+.staff-list-shell::after {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(24, 24, 31, 0.94), transparent);
+}
+
+.staff-list-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  scrollbar-color: rgba(255, 255, 255, 0.2) rgba(255, 255, 255, 0.04);
+  scrollbar-width: thin;
+}
+
+.staff-list-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.staff-list-scroll::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.staff-list-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.staff-list-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.inspector-shift-card {
+  min-height: 48px;
+  padding: 5px 2px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  background: transparent;
+  animation: none;
+}
+
+.inspector-shift-card:last-child {
+  border-bottom: 0;
+}
+
+.inspector-staff-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspector-staff-row.is-admin {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+}
+
+.inspector-staff-row .staff-avatar {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+
+.inspector-staff-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 4px;
+  min-width: 0;
+}
+
+.inspector-staff-meta .staff-name {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspector-staff-meta .staff-role {
+  grid-column: 1;
+  grid-row: 2;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspector-staff-meta .staff-phone-row {
+  grid-column: 2;
+  grid-row: 2;
+  gap: 4px;
+  margin: 0;
+}
+
+.inspector-staff-meta .staff-phone-row a {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  overflow: hidden;
+  place-items: center;
+  font-size: 0;
+}
+
+.inspector-staff-meta .staff-phone-row a::before {
+  content: "☎";
+  font-size: 0.65rem;
+}
+
+.inspector-staff-meta .copy-phone {
+  width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  line-height: 1;
+  font-size: 0.65rem;
+}
+
+.shift-time-badge {
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #86efc2;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.shift-time-badge.is-off {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.shift-dayoff-action {
+  min-height: 26px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 0.65rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.shift-dayoff-action:hover:not(:disabled),
+.shift-dayoff-action.is-active {
+  border-color: rgba(185, 28, 28, 0.35);
+  background: rgba(185, 28, 28, 0.12);
+  color: #fca5a5;
+}
+
+.shift-dayoff-action:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.staff-search-empty {
+  padding: 14px 4px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.booking-panel {
+  gap: 10px;
+  padding: 12px;
+  border-color: rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.booking-panel-heading {
+  align-items: flex-start;
+}
+
+.booking-panel-heading > span {
+  font-size: 0.68rem;
+  text-align: right;
+}
+
+.booking-doctor {
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.booking-doctor .staff-avatar {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+
+.booking-slot-grid {
+  gap: 6px;
+}
+
+.booking-slot {
+  min-height: 36px;
+  height: 36px;
+  gap: 0;
+  padding: 3px 4px;
+  border: 1px solid rgba(16, 185, 129, 0.16);
+  border-radius: 8px;
+  font-size: 0.75rem;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.booking-slot:not(.is-booked):hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.18);
+}
+
+.booking-slot:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.booking-slot span {
+  font-size: 0.58rem;
+  line-height: 1;
+}
+
+.booking-slot.is-selected {
+  outline: 1px solid #b91c1c;
+  outline-offset: 1px;
+  background: rgba(185, 28, 28, 0.16);
+  color: #fca5a5;
+}
+
+.booking-slot.is-booked {
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-muted);
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.booking-submit {
+  min-height: 40px;
+  border-radius: 10px;
+  background: #b91c1c;
+  box-shadow: 0 6px 18px rgba(185, 28, 28, 0.18);
+  font-size: 0.82rem;
+}
+
+.booking-submit:hover:not(:disabled) {
+  background: #c52222;
+  box-shadow: 0 8px 22px rgba(185, 28, 28, 0.28);
+}
+
+.month-holidays-box {
+  display: block;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.month-holidays-box > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.month-holidays-box > summary::-webkit-details-marker {
+  display: none;
+}
+
+.month-holidays-box > summary::after {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  content: "";
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.18s ease;
+}
+
+.month-holidays-box[open] > summary::after {
+  transform: rotate(225deg) translate(-2px, -1px);
+}
+
+.holiday-summary-icon {
+  color: #fbbf24;
+  font-size: 0.95rem;
+}
+
+.holiday-count {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.month-holidays-content {
+  padding: 0 12px 12px;
+}
+
+.month-holidays-content .days-off-list {
+  gap: 6px;
+}
+
+.month-holidays-content .day-off-item {
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+@media (max-width: 1024px) {
+  .day-inspector {
+    position: static;
+  }
+}
+
 

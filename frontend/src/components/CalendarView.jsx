@@ -61,6 +61,20 @@ function formatFullDate(isoDate) {
   }).format(dateObj);
 }
 
+function formatSpecialistCount(count) {
+  const remainder100 = count % 100;
+  const remainder10 = count % 10;
+  const word =
+    remainder100 >= 11 && remainder100 <= 14
+      ? 'специалистов'
+      : remainder10 === 1
+        ? 'специалист'
+        : remainder10 >= 2 && remainder10 <= 4
+          ? 'специалиста'
+          : 'специалистов';
+  return `${count} ${word}`;
+}
+
 export default function CalendarView({ isAdmin, onNotify }) {
   const todayIso = useMemo(() => getTodayIso(), []);
   const [month, setMonth] = useState(() => getCurrentMonth());
@@ -73,6 +87,7 @@ export default function CalendarView({ isAdmin, onNotify }) {
   const [bookingAvailability, setBookingAvailability] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState('');
+  const [staffSearch, setStaffSearch] = useState('');
   const [bookingLoading, setBookingLoading] = useState(true);
   const [bookingError, setBookingError] = useState('');
   const [bookingBusy, setBookingBusy] = useState(null);
@@ -166,6 +181,13 @@ export default function CalendarView({ isAdmin, onNotify }) {
       null
     );
   }, [calendarData, selectedDate]);
+
+  const filteredShifts = useMemo(() => {
+    const query = staffSearch.trim().toLocaleLowerCase('ru');
+    return (selectedDay?.shifts || []).filter((shift) =>
+      `${shift.staff_name} ${shift.staff_role}`.toLocaleLowerCase('ru').includes(query)
+    );
+  }, [selectedDay, staffSearch]);
 
   async function handleAddHoliday(event) {
     event.preventDefault();
@@ -440,52 +462,87 @@ export default function CalendarView({ isAdmin, onNotify }) {
               </div>
             ) : (
               <div className="inspector-shifts">
-                <h3 className="section-label">Специалист дня</h3>
+                <div className="staff-list-heading">
+                  <h3 className="section-label">Специалисты дня</h3>
+                  <span>{formatSpecialistCount(selectedDay.shifts.length)}</span>
+                </div>
                 {selectedDay.shifts.length === 0 ? (
                   <div className="empty-state">На этот день смены не назначены</div>
                 ) : (
-                  selectedDay.shifts.map((shift) => {
-                    const existingDayOff = selectedDay.days_off.find(
-                      (d) => d.staff_id === shift.staff_id
-                    );
-                    return (
-                      <div key={shift.id} className="inspector-shift-card">
-                        <div className="inspector-staff-row">
-                          <img className="staff-avatar" src={shift.staff_avatar_url || `/avatars/staff-${shift.staff_id}.svg`} alt={shift.staff_name} />
-                          <div>
-                            <div className="staff-name">{shift.staff_name}</div>
-                            <div className="staff-role">{shift.staff_role}</div>
-                            {shift.staff_phone && <div className="staff-phone-row"><a href={`tel:${shift.staff_phone.replace(/[\s()-]/g, '')}`}>{shift.staff_phone}</a><button type="button" className="copy-phone" onClick={() => { navigator.clipboard?.writeText(shift.staff_phone); onNotify({ type: 'success', text: 'Номер скопирован' }); }} aria-label="Скопировать номер">⧉</button></div>}
-                          </div>
-                        </div>
-
-                        <div className="inspector-time-row">
-                          <span className={`shift-time-badge ${shift.is_day_off ? 'is-off' : ''}`}>
-                            {shift.is_day_off
-                              ? 'Персональный отгул (не работает)'
-                              : `Смена: ${shift.start_time} – ${shift.end_time}`}
-                          </span>
-                        </div>
-
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            className={existingDayOff ? 'btn-secondary' : 'btn-danger-ghost'}
-                            onClick={() =>
-                              handleTogglePersonalDayOff(
-                                shift.staff_id,
-                                selectedDay.date,
-                                existingDayOff?.id
-                              )
-                            }
-                            disabled={busyKey === `toggle-dayoff-${shift.staff_id}`}
-                          >
-                            {existingDayOff ? 'Отменить отгул' : 'Назначить отгул на эту дату'}
-                          </button>
+                  <>
+                    <label className="staff-search">
+                      <svg aria-hidden="true" viewBox="0 0 20 20">
+                        <circle cx="8.75" cy="8.75" r="5.75" />
+                        <path d="m13 13 4 4" />
+                      </svg>
+                      <input
+                        type="search"
+                        value={staffSearch}
+                        onChange={(event) => setStaffSearch(event.target.value)}
+                        placeholder="Найти специалиста"
+                        aria-label="Найти специалиста"
+                      />
+                    </label>
+                    <div className="staff-list-shell">
+                      <div className="staff-list-scroll">
+                        {filteredShifts.length === 0 ? (
+                          <div className="staff-search-empty">Совпадений не найдено</div>
+                        ) : (
+                          filteredShifts.map((shift) => {
+                            const existingDayOff = selectedDay.days_off.find(
+                              (d) => d.staff_id === shift.staff_id
+                            );
+                            return (
+                              <div key={shift.id} className="inspector-shift-card">
+                                <div className={`inspector-staff-row ${isAdmin ? 'is-admin' : ''}`}>
+                                  <img className="staff-avatar" src={shift.staff_avatar_url || `/avatars/staff-${shift.staff_id}.svg`} alt={shift.staff_name} />
+                                  <div className="inspector-staff-meta">
+                                    <div className="staff-name">{shift.staff_name}</div>
+                                    <div className="staff-role">{shift.staff_role}</div>
+                                    {shift.staff_phone && (
+                                      <div className="staff-phone-row">
+                                        <a
+                                          href={`tel:${shift.staff_phone.replace(/[\s()-]/g, '')}`}
+                                          aria-label={`Позвонить: ${shift.staff_phone}`}
+                                          title={shift.staff_phone}
+                                        >
+                                          {shift.staff_phone}
+                                        </a>
+                                        <button type="button" className="copy-phone" onClick={() => { navigator.clipboard?.writeText(shift.staff_phone); onNotify({ type: 'success', text: 'Номер скопирован' }); }} aria-label="Скопировать номер">⧉</button>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <span className={`shift-time-badge ${shift.is_day_off ? 'is-off' : ''}`}>
+                                    {shift.is_day_off
+                                      ? 'Отгул'
+                                      : `${shift.start_time}–${shift.end_time}`}
+                                  </span>
+                                  {isAdmin && (
+                                    <button
+                                      type="button"
+                                      className={`shift-dayoff-action ${existingDayOff ? 'is-active' : ''}`}
+                                      onClick={() =>
+                                        handleTogglePersonalDayOff(
+                                          shift.staff_id,
+                                          selectedDay.date,
+                                          existingDayOff?.id
+                                        )
+                                      }
+                                      disabled={busyKey === `toggle-dayoff-${shift.staff_id}`}
+                                      aria-label={existingDayOff ? 'Отменить отгул' : 'Назначить отгул на эту дату'}
+                                      title={existingDayOff ? 'Отменить отгул' : 'Назначить отгул на эту дату'}
+                                    >
+                                      {existingDayOff ? 'Вернуть' : 'Отгул'}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })
                         )}
                       </div>
-                    );
-                  })
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -549,7 +606,7 @@ export default function CalendarView({ isAdmin, onNotify }) {
                           </div>
                           <button
                             type="button"
-                            className="btn-netflix full-width"
+                            className="btn-netflix full-width booking-submit"
                             disabled={
                               !selectedSlot ||
                               !bookingAvailability.slots.some(
@@ -562,9 +619,7 @@ export default function CalendarView({ isAdmin, onNotify }) {
                           >
                             {bookingBusy === 'create'
                               ? 'Подтверждаем...'
-                              : selectedSlot
-                                ? `Подтвердить запись на ${selectedSlot}`
-                                : 'Сначала выберите время'}
+                              : 'Записаться на выбранное время'}
                           </button>
                         </>
                       )}
@@ -645,29 +700,35 @@ export default function CalendarView({ isAdmin, onNotify }) {
               </form>
             )}
 
-            <div className="month-holidays-box">
-              <h3 className="section-label">Праздники и дни отдыха месяца</h3>
-              {(calendarData?.holidays || []).length === 0 ? (
-                <div className="empty-state">В этом месяце праздников нет</div>
-              ) : (
-                <ul className="days-off-list">
-                  {calendarData.holidays.map((item) => (
-                    <li
-                      key={item.id}
-                      className="day-off-item is-clickable"
-                      onClick={() => setSelectedDate(item.date)}
-                    >
-                      <div>
-                        <div className="day-off-date">{item.title}</div>
-                        <div className="day-off-iso">
-                          {item.date} · {item.type === 'holiday' ? 'Праздник' : 'День отдыха'}
+            <details className="month-holidays-box">
+              <summary>
+                <span className="holiday-summary-icon" aria-hidden="true">▦</span>
+                <span>Праздники и дни отдыха</span>
+                <span className="holiday-count">{(calendarData?.holidays || []).length}</span>
+              </summary>
+              <div className="month-holidays-content">
+                {(calendarData?.holidays || []).length === 0 ? (
+                  <div className="empty-state">В этом месяце праздников нет</div>
+                ) : (
+                  <ul className="days-off-list">
+                    {calendarData.holidays.map((item) => (
+                      <li
+                        key={item.id}
+                        className="day-off-item is-clickable"
+                        onClick={() => setSelectedDate(item.date)}
+                      >
+                        <div>
+                          <div className="day-off-date">{item.title}</div>
+                          <div className="day-off-iso">
+                            {item.date} · {item.type === 'holiday' ? 'Праздник' : 'День отдыха'}
+                          </div>
                         </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </details>
             {(selectedDay.is_sunday || selectedDay.holiday) && <div className="support-card"><strong>Связь с администратором QueueX</strong><a href="https://t.me/Callm7" target="_blank" rel="noreferrer">✈ Telegram @Callm7</a><a href="tel:+998712007700">+998 71 200-77-00 · Ташкент</a><small>Вопросы по записи, переносу смены или праздничным дням — пишите в Telegram: <b>@Callm7</b>.</small></div>}
           </>
         ) : (
