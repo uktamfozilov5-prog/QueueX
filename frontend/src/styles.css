@@ -2110,4 +2110,491 @@ button:disabled {
   }
 }
 
+html {
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body,
+#root {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  min-height: 100dvh;
+  padding:
+    env(safe-area-inset-top, 0)
+    env(safe-area-inset-right, 0)
+    env(safe-area-inset-bottom, 0)
+    env(safe-area-inset-left, 0);
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea,
+a {
+  min-width: 0;
+  max-width: 100%;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button,
+.btn-netflix,
+.btn-secondary,
+.btn-ghost,
+.btn-logout,
+.btn-danger-ghost,
+.auth-tab,
+.role-pill,
+.view-tab,
+.staff-card,
+.shift-delete,
+.copy-phone,
+.calendar-cell {
+  min-height: 44px;
+}
+
+.auth-heading h1,
+.brand-title,
+.panel-header h2,
+.calendar-month-title {
+  font-size: clamp(1.05rem, 4vw, 1.65rem);
+}
+
+.toast-notification {
+  left: auto;
+  width: min(calc(100vw - 28px), 390px);
+}
+
+.auth-stage,
+.page-shell,
+.panel,
+.auth-card,
+.calendar-layout,
+.calendar-panel,
+.day-inspector,
+.topbar,
+.topbar-right,
+.staff-panel,
+.staff-list,
+.weekday-list,
+.weekday-card,
+.inspector-shifts,
+.inspector-staff-row {
+  min-width: 0;
+}
+
+.auth-card-wrap {
+  min-width: 0;
+  width: 100%;
+}
+
+.auth-card {
+  width: min(100%, 440px);
+}
+
+.page-shell {
+  width: 100%;
+  max-width: 1300px;
+}
+
+.staff-id-controls input {
+  width: min(42vw, 160px);
+}
+
+.calendar-layout {
+  grid-template-columns: minmax(0, 1.85fr) minmax(280px, 1fr);
+}
+
+.calendar-panel,
+.day-inspector,
+.weekly-panel,
+.days-off-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.calendar-grid,
+.calendar-weekdays {
+  width: 100%;
+  min-width: 0;
+}
+
+.calendar-cell,
+.calendar-weekday-head {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.topbar-right,
+.user-bar,
+.view-switcher,
+.calendar-toolbar,
+.calendar-nav,
+.panel-header,
+.weekday-head,
+.staff-id-controls,
+.add-shift-form,
+.shifts-row,
+.inspector-header,
+.booking-form,
+.month-holidays-heading {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.staff-list {
+  min-width: 0;
+}
+
+.staff-card {
+  max-width: 100%;
+}
+
+.topbar {
+  align-items: center;
+}
+
+@media (max-width: 1024px) {
+  .page-shell {
+    padding-inline: clamp(14px, 3vw, 24px);
+  }
+
+  .topbar {
+    align-items: flex-start;
+  }
+
+  .topbar-right {
+    width: 100%;
+  }
+
+  .calendar-layout,
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .day-inspector {
+    width: 100%;
+  }
+
+  .dashboard-widgets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .auth-stage {
+    padding: max(12px, env(safe-area-inset-top, 0)) 12px max(12px, env(safe-area-inset-bottom, 0));
+  }
+
+  .auth-header {
+    align-items: center;
+  }
+
+  .auth-city-tag {
+    max-width: 55%;
+    text-align: right;
+  }
+
+  .auth-card {
+    padding: clamp(18px, 5vw, 24px);
+  }
+
+  .auth-tabs,
+  .auth-tabs.auth-tabs-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .auth-tab {
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+
+  .page-shell {
+    padding: 14px 10px calc(28px + env(safe-area-inset-bottom, 0));
+  }
+
+  .topbar {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .brand-block {
+    width: 100%;
+  }
+
+  .brand-divider {
+    height: 28px;
+  }
+
+  .topbar-right {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .view-switcher {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .view-tab {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .user-bar {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .topbar-stats {
+    width: 100%;
+  }
+
+  .stat-chip {
+    flex: 1 1 100px;
+  }
+
+  .dashboard-widgets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .staff-panel {
+    align-items: stretch;
+  }
+
+  .staff-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .staff-card {
+    width: 100%;
+  }
+
+  .staff-id-form,
+  .staff-id-controls {
+    width: 100%;
+  }
+
+  .staff-id-controls input {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .staff-id-controls .btn-secondary {
+    flex: 0 0 auto;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .panel-header,
+  .weekday-head,
+  .calendar-toolbar {
+    align-items: flex-start;
+  }
+
+  .weekday-title-group,
+  .shift-count {
+    max-width: 100%;
+  }
+
+  .add-shift-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .add-shift-form .btn-netflix {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .time-field,
+  .time-field input {
+    width: 100%;
+  }
+
+  .calendar-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar-nav {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    width: 100%;
+  }
+
+  .calendar-nav button {
+    width: 100%;
+  }
+
+  .legend-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .legend-item {
+    min-width: 0;
+  }
+
+  .calendar-weekdays,
+  .calendar-grid {
+    gap: 2px;
+  }
+
+  .calendar-cell {
+    min-height: clamp(64px, 20vw, 78px);
+    padding: 4px;
+  }
+
+  .today-tag,
+  .cell-staff-name,
+  .cell-shift-hours,
+  .cell-pill,
+  .cell-booked-count {
+    max-width: 100%;
+  }
+
+  .today-tag {
+    display: none;
+  }
+
+  .cell-number {
+    font-size: clamp(0.72rem, 3.5vw, 0.9rem);
+  }
+
+  .inspector-staff-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .inspector-shift-card,
+  .booking-slot,
+  .booking-card,
+  .support-card {
+    min-width: 0;
+  }
+
+  .toast-notification {
+    top: max(12px, env(safe-area-inset-top, 0));
+    right: 14px;
+    left: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-header {
+    gap: 8px;
+  }
+
+  .netflix-logo {
+    font-size: clamp(1.1rem, 7vw, 1.55rem);
+  }
+
+  .auth-city-tag {
+    font-size: 0.62rem;
+  }
+
+  .auth-heading p {
+    font-size: 0.82rem;
+  }
+
+  .auth-tabs,
+  .auth-tabs.auth-tabs-three {
+    gap: 3px;
+  }
+
+  .auth-tab {
+    font-size: 0.78rem;
+  }
+
+  .brand-block {
+    gap: 10px;
+  }
+
+  .brand-eyebrow {
+    font-size: 0.64rem;
+  }
+
+  .brand-title {
+    overflow-wrap: anywhere;
+  }
+
+  .user-info {
+    min-width: 0;
+  }
+
+  .user-name {
+    max-width: 40vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .staff-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .staff-card {
+    min-height: 64px;
+  }
+
+  .weekday-head {
+    flex-wrap: wrap;
+  }
+
+  .shift-chip {
+    flex-wrap: wrap;
+  }
+
+  .legend-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar-weekdays,
+  .calendar-grid {
+    gap: 1px;
+  }
+
+  .calendar-weekday-head {
+    font-size: clamp(0.64rem, 3vw, 0.75rem);
+  }
+
+  .calendar-cell {
+    min-height: 60px;
+  }
+
+  .cell-pill,
+  .cell-shift-hours,
+  .cell-booked-count {
+    font-size: 0.58rem;
+  }
+
+  .inspector-staff-row {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .shift-time-badge {
+    grid-column: 2;
+  }
+}
+
 
